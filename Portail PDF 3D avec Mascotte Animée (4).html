@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aide & Document — Portail 3D</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js pour la mascotte 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Police Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #05070e;
+        }
+        #mascot-canvas-wrap {
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-100 flex flex-col items-center justify-center p-4 overflow-x-hidden relative">
+
+    <!-- Lueur d'arrière-plan -->
+    <div class="pointer-events-none fixed -top-32 left-1/2 -translate-x-1/2 w-[480px] h-[320px] bg-indigo-600/20 blur-[120px] rounded-full"></div>
+    <div class="pointer-events-none fixed bottom-0 right-0 w-[320px] h-[320px] bg-cyan-500/10 blur-[120px] rounded-full"></div>
+
+    <!-- =================================================================== -->
+    <!-- CONTENEUR DE LA MASCOTTE 3D INTERACTIVE                             -->
+    <!-- =================================================================== -->
+    <div id="mascot-canvas-wrap" onclick="openPdfViewer()" title="Clique-moi !" class="w-full max-w-md h-56 sm:h-64 relative z-10 cursor-pointer flex items-center justify-center">
+        <canvas id="mascot-canvas" class="w-full h-full block"></canvas>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- CARTE D'ACCUEIL PRINCIPALE                                          -->
+    <!-- =================================================================== -->
+    <main class="relative z-10 w-full max-w-md bg-[#0e1222]/90 backdrop-blur-xl border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl text-center">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-[11px] font-bold uppercase tracking-wider text-indigo-300 mb-5">
+            <span>Message pour toi 👀</span>
+        </div>
+
+        <h1 class="text-2xl sm:text-3xl font-black text-white leading-tight mb-3">
+            J'ai entendu dire que t'as <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-400">besoin d'aide...</span>
+        </h1>
+
+        <p class="text-sm text-slate-300 leading-relaxed mb-7">
+            J'ai exactement ce qu'il te faut. Clique sur moi ou sur le bouton juste en dessous pour faire apparaître le fichier !
+        </p>
+
+        <button onclick="openPdfViewer()" class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-cyan-500 hover:brightness-110 text-white font-extrabold text-sm uppercase tracking-wider shadow-lg shadow-indigo-500/25 transition-all active:scale-95 flex items-center justify-center gap-2">
+            <span>CLIQUE-MOI !</span>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"></path>
+            </svg>
+        </button>
+
+        <p class="text-[11px] text-slate-500 mt-4">
+            Tu peux aussi cliquer directement sur la mascotte 3D
+        </p>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- MODALE APERÇU & TÉLÉCHARGEMENT DU PDF                               -->
+    <!-- =================================================================== -->
+    <div id="pdf-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-6">
+        <div class="bg-[#0e1222] border border-white/15 rounded-3xl w-full max-w-3xl h-[82vh] sm:h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+            <!-- En-tête de la modale -->
+            <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+                    <h2 id="modal-pdf-title" class="text-sm sm:text-base font-bold text-white truncate">Document-Preparation.pdf</h2>
+                </div>
+                <button onclick="closePdfViewer()" aria-label="Fermer" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Aperçu PDF (compatible PC + Mobile) -->
+            <div class="flex-1 bg-slate-950 relative overflow-hidden">
+                <!-- Vue mobile propre -->
+                <div class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center z-0">
+                    <div class="w-16 h-16 rounded-2xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center mb-4 text-3xl">
+                        📄
+                    </div>
+                    <p class="text-base font-bold text-white mb-1">Ton document PDF est prêt !</p>
+                    <p class="text-xs text-slate-400 max-w-xs mb-4">
+                        Clique sur le bouton vert ci-dessous pour le télécharger directement sur ton téléphone.
+                    </p>
+                    <a id="pdf-open-tab" href="./document.pdf" target="_blank" rel="noopener" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-cyan-300 transition-colors">
+                        Ouvrir dans un nouvel onglet ↗
+                    </a>
+                </div>
+                <!-- Aperçu intégré sur ordinateur -->
+                <iframe id="pdf-iframe" src="" class="hidden sm:block relative z-10 w-full h-full border-0 bg-slate-950"></iframe>
+            </div>
+
+            <!-- Pied de la modale avec bouton Télécharger -->
+            <div class="p-4 border-t border-white/10 bg-[#0b0f1c] flex flex-col sm:flex-row items-center justify-between gap-3">
+                <p class="text-xs text-slate-400">Prêt à être enregistré sur ton appareil.</p>
+                <button onclick="downloadPdfFile()" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:brightness-110 text-slate-950 font-extrabold text-sm uppercase tracking-wider transition-all active:scale-95 flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"></path>
+                    </svg>
+                    <span>Télécharger le PDF</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MODALE MESSAGE FINAL APRÈS TÉLÉCHARGEMENT                           -->
+    <!-- =================================================================== -->
+    <div id="thankyou-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
+        <div class="bg-[#0e1222] border border-emerald-500/40 rounded-3xl w-full max-w-md p-7 text-center shadow-2xl">
+            <div class="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center mx-auto mb-5 text-3xl">
+                🫡🤐
+            </div>
+            <h3 class="text-xl font-black text-white mb-3">Téléchargement lancé !</h3>
+            <p class="text-base sm:text-lg font-semibold text-emerald-300 leading-relaxed mb-6">
+                Le voici, profite de ton année et stp ne partage à personne svp 🫡🤐
+            </p>
+            <button onclick="closeThankYouModal()" class="w-full py-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-sm transition-colors">
+                Fermer
+            </button>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- LOGIQUE 3D, PDF ET SYNTHÈSE VOCALE                                  -->
+    <!-- =================================================================== -->
+    <script>
+        // Le PDF doit s'appeler exactement document.pdf dans le même dépôt GitHub
+        const currentPdfUrl = './document.pdf';
+        const currentPdfName = 'Document-Preparation.pdf';
+
+        // ==========================================
+        // 1. SYNTHÈSE VOCALE (VOIX DE LA MASCOTTE)
+        // ==========================================
+        let hasPlayedIntroVoice = false;
+
+        function speakMascot(text, options = {}) {
+            try {
+                if (!('speechSynthesis' in window)) return;
+                window.speechSynthesis.cancel();
+
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'fr-CA';
+                utterance.rate = options.rate || 1.0;
+                utterance.pitch = options.pitch || 1.05;
+                utterance.volume = options.volume !== undefined ? options.volume : 1.0;
+
+                const voices = window.speechSynthesis.getVoices();
+                const frVoice = voices.find(v => v.lang.startsWith('fr'));
+                if (frVoice) utterance.voice = frVoice;
+
+                if (options.onEnd) {
+                    utterance.onend = options.onEnd;
+                }
+                window.speechSynthesis.speak(utterance);
+            } catch (err) {
+                console.error('Erreur synthèse vocale:', err);
+            }
+        }
+
+        function playIntroVoice() {
+            if (hasPlayedIntroVoice) return;
+            hasPlayedIntroVoice = true;
+            speakMascot("J'ai entendu dire que t'as besoin d'aide, clique sur moi !", {
+                rate: 1.0,
+                pitch: 1.1
+            });
+        }
+
+        // ==========================================
+        // 2. SCÈNE 3D & MASCOTTE INTERACTIVE
+        // ==========================================
+        let scene, camera, renderer, mascotGroup;
+        let leftEye, rightEye, haloRing;
+        let waveTimer = 0;
+        let celebrateTimer = 0;
+
+        function initMascotScene() {
+            try {
+                const wrap = document.getElementById('mascot-canvas-wrap');
+                const canvas = document.getElementById('mascot-canvas');
+                if (!wrap || !canvas || typeof THREE === 'undefined') return;
+
+                const width = wrap.clientWidth;
+                const height = wrap.clientHeight;
+
+                scene = new THREE.Scene();
+                camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+                camera.position.z = 5.2;
+
+                renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+                renderer.setSize(width, height);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+                const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+                scene.add(ambient);
+
+                const keyLight = new THREE.PointLight(0x38bdf8, 2.2, 20);
+                keyLight.position.set(3, 3, 4);
+                scene.add(keyLight);
+
+                const rimLight = new THREE.PointLight(0xa855f7, 2.0, 20);
+                rimLight.position.set(-3, -2, 3);
+                scene.add(rimLight);
+
+                mascotGroup = new THREE.Group();
+                scene.add(mascotGroup);
+
+                const bodyGeo = new THREE.IcosahedronGeometry(1.15, 2);
+                const bodyMat = new THREE.MeshStandardMaterial({
+                    color: 0x4f46e5,
+                    metalness: 0.45,
+                    roughness: 0.25
+                });
+                const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+                mascotGroup.add(bodyMesh);
+
+                const visorGeo = new THREE.BoxGeometry(1.35, 0.55, 0.5);
+                const visorMat = new THREE.MeshStandardMaterial({
+                    color: 0x090d16,
+                    metalness: 0.8,
+                    roughness: 0.15
+                });
+                const visor = new THREE.Mesh(visorGeo, visorMat);
+                visor.position.set(0, 0.08, 0.85);
+                mascotGroup.add(visor);
+
+                const eyeGeo = new THREE.SphereGeometry(0.13, 16, 16);
+                const eyeMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+                leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+                leftEye.position.set(-0.32, 0.08, 1.12);
+                mascotGroup.add(leftEye);
+
+                rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+                rightEye.position.set(0.32, 0.08, 1.12);
+                mascotGroup.add(rightEye);
+
+                const ringGeo = new THREE.TorusGeometry(1.65, 0.035, 16, 80);
+                const ringMat = new THREE.MeshBasicMaterial({
+                    color: 0x38bdf8,
+                    transparent: true,
+                    opacity: 0.65
+                });
+                haloRing = new THREE.Mesh(ringGeo, ringMat);
+                haloRing.rotation.x = Math.PI / 2.4;
+                mascotGroup.add(haloRing);
+
+                window.addEventListener('resize', onResize);
+            } catch (err) {
+                console.error('Erreur Three.js:', err);
+            }
+        }
+
+        function onResize() {
+            const wrap = document.getElementById('mascot-canvas-wrap');
+            if (!wrap || !camera || !renderer) return;
+            const width = wrap.clientWidth;
+            const height = wrap.clientHeight;
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height);
+        }
+
+        function triggerMascotWave() {
+            waveTimer = 45;
+        }
+
+        function triggerMascotCelebrate() {
+            celebrateTimer = 90;
+            if (haloRing) haloRing.material.color.setHex(0x10b981);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (!renderer || !scene || !camera || !mascotGroup) return;
+
+            const t = Date.now() * 0.0025;
+            mascotGroup.position.y = Math.sin(t) * 0.14;
+
+            if (celebrateTimer > 0) {
+                mascotGroup.rotation.y += 0.18;
+                celebrateTimer--;
+            } else if (waveTimer > 0) {
+                mascotGroup.rotation.z = Math.sin(waveTimer * 0.4) * 0.18;
+                waveTimer--;
+            } else {
+                mascotGroup.rotation.z += (0 - mascotGroup.rotation.z) * 0.1;
+                mascotGroup.rotation.y = Math.sin(t * 0.5) * 0.25;
+            }
+
+            if (haloRing) {
+                haloRing.rotation.z += 0.015;
+            }
+
+            const blink = Math.sin(t * 1.3) > 0.985 ? 0.15 : 1.0;
+            if (leftEye && rightEye) {
+                leftEye.scale.y = blink;
+                rightEye.scale.y = blink;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // ==========================================
+        // 3. CONTRÔLES PDF & MESSAGE FINAL
+        // ==========================================
+        function openPdfViewer() {
+            const modal = document.getElementById('pdf-modal');
+            const iframe = document.getElementById('pdf-iframe');
+            const openTab = document.getElementById('pdf-open-tab');
+            const titleEl = document.getElementById('modal-pdf-title');
+
+            if (titleEl) titleEl.textContent = currentPdfName;
+            if (iframe) iframe.src = currentPdfUrl;
+            if (openTab) openTab.href = currentPdfUrl;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            triggerMascotWave();
+
+            hasPlayedIntroVoice = true;
+            speakMascot("Voilà ce que tu cherches, juste télécharge-le.", {
+                rate: 1.02,
+                pitch: 1.05
+            });
+        }
+
+        function closePdfViewer() {
+            const modal = document.getElementById('pdf-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function downloadPdfFile() {
+            const link = document.createElement('a');
+            link.href = currentPdfUrl;
+            link.download = currentPdfName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            closePdfViewer();
+            triggerMascotCelebrate();
+
+            const thankYouModal = document.getElementById('thankyou-modal');
+            thankYouModal.classList.remove('hidden');
+            thankYouModal.classList.add('flex');
+
+            speakMascot("Le voici, profite de ton année...", {
+                rate: 1.0,
+                pitch: 1.05,
+                onEnd: () => {
+                    speakMascot("Et ne partagez à personne !", {
+                        rate: 0.78,
+                        pitch: 0.45,
+                        volume: 0.75
+                    });
+                }
+            });
+        }
+
+        function closeThankYouModal() {
+            const thankYouModal = document.getElementById('thankyou-modal');
+            thankYouModal.classList.add('hidden');
+            thankYouModal.classList.remove('flex');
+        }
+
+        window.onload = function () {
+            initMascotScene();
+            animate();
+
+            setTimeout(() => {
+                playIntroVoice();
+            }, 400);
+
+            const unlockAudio = () => {
+                playIntroVoice();
+                window.removeEventListener('touchstart', unlockAudio);
+                window.removeEventListener('mousedown', unlockAudio);
+            };
+            window.addEventListener('touchstart', unlockAudio, { once: true });
+            window.addEventListener('mousedown', unlockAudio, { once: true });
+        };
+    </script>
+</body>
+</html>
